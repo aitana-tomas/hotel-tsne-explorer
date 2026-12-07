@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+hotel_bookings.csv
+tsne_hotel_comparacion_completa.ipynb

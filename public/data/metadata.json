@@ -1,0 +1,99 @@
+{
+  "rows": 73386,
+  "columns": [
+    "hotel",
+    "is_canceled",
+    "lead_time",
+    "arrival_date_year",
+    "arrival_date_month",
+    "arrival_date_week_number",
+    "arrival_date_day_of_month",
+    "stays_in_weekend_nights",
+    "stays_in_week_nights",
+    "adults",
+    "children",
+    "babies",
+    "meal",
+    "country",
+    "market_segment",
+    "distribution_channel",
+    "is_repeated_guest",
+    "previous_cancellations",
+    "previous_bookings_not_canceled",
+    "reserved_room_type",
+    "assigned_room_type",
+    "booking_changes",
+    "deposit_type",
+    "agent",
+    "company",
+    "days_in_waiting_list",
+    "customer_type",
+    "adr",
+    "required_car_parking_spaces",
+    "total_of_special_requests",
+    "reservation_status",
+    "reservation_status_date",
+    "total_guests",
+    "total_nights",
+    "group_profile",
+    "season",
+    "stay_type",
+    "guests_group",
+    "nights_group",
+    "weekend_nights_group",
+    "weekday_nights_group",
+    "lead_time_group",
+    "adr_group",
+    "repeated_guest_group",
+    "special_requests_group",
+    "booking_changes_group",
+    "previous_cancellations_group",
+    "previous_bookings_group",
+    "tsne_1",
+    "tsne_2",
+    "stay_context_group",
+    "country_group"
+  ],
+  "cleaning": {
+    "adults_lt": 5,
+    "children_lt": 5,
+    "babies_lt": 5,
+    "children_missing": 0,
+    "adr_exclusive_range": [
+      0,
+      1000
+    ],
+    "positive_guests_and_nights": true,
+    "is_canceled": 0
+  },
+  "tsne": {
+    "algorithm": "sklearn.manifold.TSNE",
+    "n_components": 2,
+    "perplexity": 40,
+    "learning_rate": "auto",
+    "max_iter": 1000,
+    "init": "pca",
+    "metric": "euclidean",
+    "method": "barnes_hut",
+    "angle": 0.5,
+    "random_state": 42
+  },
+  "preprocessing": {
+    "numeric_features": [
+      "total_guests",
+      "total_nights",
+      "lead_time"
+    ],
+    "categorical_features": [
+      "reserved_room_type",
+      "market_segment",
+      "deposit_type",
+      "meal"
+    ],
+    "dimensionality_reduction": "PCA(27, random_state=42)"
+  },
+  "color_groups": {
+    "country_group": "Top eight countries by frequency; all others are Otros.",
+    "stay_context_group": "Corporate/Aviation market segments are Trabajo; remaining bookings are classified by weekend-only nights, weekday-only nights, mixed nights, or Otros."
+  }
+}
