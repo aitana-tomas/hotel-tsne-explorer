@@ -147,7 +147,7 @@ function App() {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [mode, setMode] = useState<'all' | 'split'>('split');
+  const [mode, setMode] = useState<'all' | 'split'>('all');
   const [colorBy, setColorBy] = useState('group_profile');
   const [palette, setPalette] = useState('Set1');
   const [pointSize, setPointSize] = useState(4);
@@ -306,7 +306,14 @@ function App() {
     font: {family: 'Inter,system-ui,sans-serif', size: 10, color: '#667085'},
     showlegend: showLegend,
     legend: {orientation: 'h' as const, y: -0.18, x: 0, font: {size: 9}},
-    xaxis: {title: 't-SNE 1', zeroline: false, showgrid: true, gridcolor: '#eef0f2'},
+    xaxis: {
+      title: 't-SNE 1',
+      zeroline: false,
+      showgrid: true,
+      gridcolor: '#eef0f2',
+      constrain: 'domain',
+      constraintoward: 'center',
+    },
     yaxis: {
       title: 't-SNE 2',
       zeroline: false,
@@ -481,26 +488,30 @@ function App() {
           </section>
         </aside>
         <main className="main-area">
-          <div className={mode === 'split' ? 'plots split' : 'plots'}>
+          <div className={mode === 'split' ? 'plots split' : 'plots all'}>
             {mode === 'split' ? (
               <>
                 <div className="plot-card">
                   <HotelHeading kind="city" title="CITY HOTEL"/>
                   <Plot
+                    key={mode}
                     data={makeTraces(splitRows('City Hotel'), colorBy, isNumeric, rows) as any}
                     layout={layout() as any}
                     config={{responsive: true, displaylogo: false, scrollZoom: true}}
                     style={{width: '100%', height: '100%'}}
+                    useResizeHandler
                     onClick={onClick}
                   />
                 </div>
                 <div className="plot-card">
                   <HotelHeading kind="resort" title="RESORT HOTEL"/>
                   <Plot
+                    key={mode}
                     data={makeTraces(splitRows('Resort Hotel'), colorBy, isNumeric, rows) as any}
                     layout={layout() as any}
                     config={{responsive: true, displaylogo: false, scrollZoom: true}}
                     style={{width: '100%', height: '100%'}}
+                    useResizeHandler
                     onClick={onClick}
                   />
                 </div>
@@ -508,6 +519,7 @@ function App() {
             ) : (
               <div className="plot-card">
                 <Plot
+                  key={mode}
                   data={makeTraces(visibleRows, colorBy, isNumeric, rows) as any}
                   layout={layout('TODOS LOS HOTELES') as any}
                   config={{
@@ -517,6 +529,7 @@ function App() {
                     modeBarButtonsToRemove: ['toImage', 'sendDataToCloud'],
                   } as any}
                   style={{width: '100%', height: '100%'}}
+                  useResizeHandler
                   onClick={onClick}
                 />
               </div>
