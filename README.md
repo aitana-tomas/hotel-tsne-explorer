@@ -2,6 +2,10 @@
 
 Aplicación web interactiva para explorar reservas de City Hotel y Resort Hotel mediante un mapa t-SNE. Los datos se limpian y las coordenadas se calculan previamente con Python; la web carga ese resultado para mostrarlo y no vuelve a calcular t-SNE.
 
+## Demo
+
+[Abrir la aplicación](https://aitana-tomas.github.io/hotel-tsne-explorer/).
+
 ## Vista previa
 
 ![Captura de pantalla del Explorador t-SNE de reservas hoteleras](./captura.PNG)
