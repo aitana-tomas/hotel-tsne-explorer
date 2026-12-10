@@ -96,6 +96,46 @@ const NUMERIC_COLOR_SCALES: Record<string, string> = {
   Turbo: 'Turbo',
 };
 
+function HotelIcon({kind}: {kind: 'city' | 'resort'}) {
+  const commonProps = {
+    'aria-hidden': true,
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    strokeWidth: 1.4,
+    viewBox: '0 0 20 20',
+  };
+
+  if (kind === 'city') {
+    return (
+      <svg {...commonProps}>
+        <path d="M6 17V3.5h8V17M3.5 17h13"/>
+        <path d="M8.2 6h.01M11.8 6h.01M8.2 9h.01M11.8 9h.01M8.2 12h.01M11.8 12h.01"/>
+        <path d="M9 17v-2h2v2"/>
+      </svg>
+    );
+  }
+
+  return (
+    <svg {...commonProps}>
+      <path d="M3 17h14M5 17v-5h10v5M4 12l6-4 6 4"/>
+      <path d="M7.5 14.5h1M11.5 14.5h1"/>
+      <circle cx="15.5" cy="5.5" r="1.5"/>
+      <path d="M15.5 2.8v-.7M15.5 8.9v-.7M12.8 5.5h-.7M18.9 5.5h-.7"/>
+    </svg>
+  );
+}
+
+function HotelHeading({kind, title}: {kind: 'city' | 'resort'; title: string}) {
+  return (
+    <div className="plot-heading" role="heading" aria-level={2}>
+      <HotelIcon kind={kind}/>
+      <span>{title}</span>
+    </div>
+  );
+}
+
 const fmt = (value: unknown) =>
   value === undefined || value === null || value === ''
     ? '—'
@@ -109,7 +149,7 @@ function App() {
   const [error, setError] = useState('');
   const [mode, setMode] = useState<'all' | 'split'>('split');
   const [colorBy, setColorBy] = useState('group_profile');
-  const [palette, setPalette] = useState('Viridis');
+  const [palette, setPalette] = useState('Set1');
   const [pointSize, setPointSize] = useState(4);
   const [opacity, setOpacity] = useState(0.4);
   const [showLegend, setShowLegend] = useState(true);
@@ -258,8 +298,8 @@ function App() {
     );
   };
 
-  const layout = (title: string) => ({
-    title: {text: title, font: {size: 13, color: '#344054'}},
+  const layout = (title: string | null = null) => ({
+    title: title ? {text: title, font: {size: 13, color: '#344054'}} : undefined,
     paper_bgcolor: '#fff',
     plot_bgcolor: '#fff',
     margin: {l: 35, r: 10, t: 32, b: 35},
@@ -445,18 +485,20 @@ function App() {
             {mode === 'split' ? (
               <>
                 <div className="plot-card">
+                  <HotelHeading kind="city" title="CITY HOTEL"/>
                   <Plot
                     data={makeTraces(splitRows('City Hotel'), colorBy, isNumeric, rows) as any}
-                    layout={layout('CITY HOTEL') as any}
+                    layout={layout() as any}
                     config={{responsive: true, displaylogo: false, scrollZoom: true}}
                     style={{width: '100%', height: '100%'}}
                     onClick={onClick}
                   />
                 </div>
                 <div className="plot-card">
+                  <HotelHeading kind="resort" title="RESORT HOTEL"/>
                   <Plot
                     data={makeTraces(splitRows('Resort Hotel'), colorBy, isNumeric, rows) as any}
-                    layout={layout('RESORT HOTEL') as any}
+                    layout={layout() as any}
                     config={{responsive: true, displaylogo: false, scrollZoom: true}}
                     style={{width: '100%', height: '100%'}}
                     onClick={onClick}
