@@ -65,8 +65,10 @@ City Hotel y Resort Hotel se muestran como paneles separados, pero usan las mism
 ## Uso de la aplicación
 
 - Cambia entre la comparación de City Hotel y Resort Hotel y la vista **Hoteles juntos**.
-- Selecciona una variable para colorear las reservas; en las variables categóricas puedes mostrar u ocultar categorías.
+- En **City vs Resort**, el selector de color se comparte entre ambos mapas. En **Hoteles juntos**, compara dos mapas **ALL DATA** y elige una variable de color independiente para cada uno.
+- En variables categóricas puedes buscar, mostrar u ocultar categorías de cada mapa.
 - Elige una paleta y explora el mapa con zoom y desplazamiento.
 - Pasa el cursor por los puntos o selecciónalos para consultar los detalles de la reserva.
+- Abre el botón **?** para consultar la fuente, el tratamiento de los datos y cómo interpretar la visualización.
 
 El mapa se carga en el navegador desde el CSV comprimido; el tiempo inicial depende del tamaño del archivo y de la memoria disponible en el dispositivo.

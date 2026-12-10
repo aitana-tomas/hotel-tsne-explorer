@@ -14,6 +14,7 @@ type Row = Record<string, string> & {
 };
 
 const COLOR_VARIABLES = [
+  {key: 'hotel', label: 'Tipo de hotel'},
   {key: 'country_group', label: 'País de procedencia'},
   {key: 'nights_group', label: 'Número de noches'},
   {key: 'adr', label: 'ADR (€)'},
@@ -45,6 +46,7 @@ const VARIABLE_LABELS = Object.fromEntries(
 );
 const NUMERIC_VARIABLES = new Set(['adr']);
 const CATEGORY_ORDER: Record<string, string[]> = {
+  hotel: ['City Hotel', 'Resort Hotel'],
   stay_context_group: ['Trabajo', 'Fin de semana', 'Entre semana', 'Mixta', 'Otros'],
   group_profile: ['Solo', 'Pareja', 'Familia', 'Grupo adultos', 'Otros'],
   season: ['Invierno', 'Primavera', 'Verano', 'Otoño'],
@@ -64,6 +66,12 @@ const CATEGORY_ORDER: Record<string, string[]> = {
   booking_changes_group: ['0', '1', '2', '3 o más'],
   previous_cancellations_group: ['0', '1', '2', '3 o más'],
   previous_bookings_group: ['0', '1', '2', '3 o más'],
+};
+const COLOR_NOTES: Record<string, string> = {
+  country_group: 'Top 8 países de procedencia; el resto se agrupa como Otros.',
+  group_profile: 'Otros se mantiene en la leyenda aunque no haya reservas de ese perfil.',
+  stay_context_group: 'Trabajo = segmentos Corporate/Aviation; las demás reservas se agrupan por noches. Otros se mantiene en la leyenda aunque no haya casos.',
+  guests_group: 'El dataset indica huéspedes por reserva, no cuántas habitaciones incluye.',
 };
 const PALETTES: Record<string, string[]> = {
   Set1: ['#e41a1c', '#377eb8', '#4daf4a', '#984ea3', '#ff7f00', '#ffff33', '#a65628', '#f781bf', '#999999'],
@@ -136,6 +144,110 @@ function HotelHeading({kind, title}: {kind: 'city' | 'resort'; title: string}) {
   );
 }
 
+function orderedCategories(field: string, source: Row[]) {
+  const counts = new Map<string, number>();
+  source.forEach((row) => {
+    const value = String(row[field] ?? 'Missing');
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  });
+  const present = [...counts.keys()];
+  const preferred = CATEGORY_ORDER[field] ?? [];
+  const showEmptyOther = field === 'group_profile' || field === 'stay_context_group';
+  const fixed = preferred.filter(
+    (value) => counts.has(value) || (showEmptyOther && value === 'Otros'),
+  );
+  const remaining = present
+    .filter((value) => !preferred.includes(value))
+    .sort((a, b) => (counts.get(b)! - counts.get(a)!) || a.localeCompare(b));
+  if (field === 'country_group') {
+    const othersIndex = remaining.indexOf('Otros');
+    if (othersIndex !== -1) remaining.push(...remaining.splice(othersIndex, 1));
+  }
+  return [...fixed, ...remaining];
+}
+
+type ColorVariableControlsProps = {
+  title: string;
+  field: string;
+  rows: Row[];
+  palette: string;
+  hiddenCats: string[];
+  searchCategory: string;
+  onFieldChange: (field: string) => void;
+  onToggleCategory: (category: string) => void;
+  onShowAll: () => void;
+  onSearchChange: (search: string) => void;
+};
+
+function ColorVariableControls({
+  title,
+  field,
+  rows,
+  palette,
+  hiddenCats,
+  searchCategory,
+  onFieldChange,
+  onToggleCategory,
+  onShowAll,
+  onSearchChange,
+}: ColorVariableControlsProps) {
+  const isNumeric = NUMERIC_VARIABLES.has(field);
+  const categories = useMemo(() => orderedCategories(field, rows), [field, rows]);
+
+  return (
+    <section>
+      <div className="section-label">{title}</div>
+      <select
+        aria-label={title}
+        value={field}
+        onChange={(event) => onFieldChange(event.target.value)}
+      >
+        {COLOR_VARIABLES.map(({key, label}) => (
+          <option key={key} value={key}>{label}</option>
+        ))}
+      </select>
+      {COLOR_NOTES[field] && <p className="color-note">{COLOR_NOTES[field]}</p>}
+      {!isNumeric && (
+        <>
+          <div className="legend-tools">
+            <span>{categories.length} categorías</span>
+            <button onClick={onShowAll}>Mostrar todas</button>
+          </div>
+          <input
+            aria-label={`Buscar categorías: ${title}`}
+            placeholder="Buscar categoría…"
+            value={searchCategory}
+            onChange={(event) => onSearchChange(event.target.value)}
+          />
+          <div className="category-list">
+            {categories
+              .filter((category) => category.toLowerCase().includes(searchCategory.toLowerCase()))
+              .map((category, index) => {
+                const colors = PALETTES[palette] ?? PALETTES.Viridis;
+                return (
+                  <label key={category}>
+                    <input
+                      type="checkbox"
+                      checked={!hiddenCats.includes(category)}
+                      onChange={() => onToggleCategory(category)}
+                    />
+                    <span
+                      className="swatch"
+                      style={{
+                        background: colors[index % colors.length],
+                      }}
+                    />
+                    <span title={category}>{category}</span>
+                  </label>
+                );
+              })}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 const fmt = (value: unknown) =>
   value === undefined || value === null || value === ''
     ? '—'
@@ -149,13 +261,20 @@ function App() {
   const [error, setError] = useState('');
   const [mode, setMode] = useState<'all' | 'split'>('all');
   const [colorBy, setColorBy] = useState('group_profile');
+  const [colorByAll1, setColorByAll1] = useState('group_profile');
+  const [colorByAll2, setColorByAll2] = useState('hotel');
   const [palette, setPalette] = useState('Set1');
   const [pointSize, setPointSize] = useState(4);
   const [opacity, setOpacity] = useState(0.4);
   const [showLegend, setShowLegend] = useState(true);
   const [searchCategory, setSearchCategory] = useState('');
+  const [searchCategoryAll1, setSearchCategoryAll1] = useState('');
+  const [searchCategoryAll2, setSearchCategoryAll2] = useState('');
   const [detail, setDetail] = useState<Row | null>(null);
   const [hiddenCats, setHiddenCats] = useState<string[]>([]);
+  const [hiddenCatsAll1, setHiddenCatsAll1] = useState<string[]>([]);
+  const [hiddenCatsAll2, setHiddenCatsAll2] = useState<string[]>([]);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -190,42 +309,27 @@ function App() {
     })();
   }, []);
 
+  useEffect(() => {
+    if (!helpOpen) return undefined;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setHelpOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [helpOpen]);
+
   const isNumeric = NUMERIC_VARIABLES.has(colorBy);
-  const colorNotes: Record<string, string> = {
-    country_group: 'Top 8 países de procedencia; el resto se agrupa como Otros.',
-    group_profile: 'Otros se mantiene en la leyenda aunque no haya reservas de ese perfil.',
-    stay_context_group: 'Trabajo = segmentos Corporate/Aviation; las demás reservas se agrupan por noches. Otros se mantiene en la leyenda aunque no haya casos.',
-    guests_group: 'El dataset indica huéspedes por reserva, no cuántas habitaciones incluye.',
-  };
-  const colorNote = colorNotes[colorBy] ?? '';
-  const orderedCategories = (field: string, source: Row[]) => {
-    const counts = new Map<string, number>();
-    source.forEach((row) => {
-      const value = String(row[field] ?? 'Missing');
-      counts.set(value, (counts.get(value) ?? 0) + 1);
-    });
-    const present = [...counts.keys()];
-    const preferred = CATEGORY_ORDER[field] ?? [];
-    const showEmptyOther = field === 'group_profile' || field === 'stay_context_group';
-    const fixed = preferred.filter(
-      (value) => counts.has(value) || (showEmptyOther && value === 'Otros'),
-    );
-    const remaining = present
-      .filter((value) => !preferred.includes(value))
-      .sort((a, b) => (counts.get(b)! - counts.get(a)!) || a.localeCompare(b));
-    if (field === 'country_group') {
-      const othersIndex = remaining.indexOf('Otros');
-      if (othersIndex !== -1) remaining.push(...remaining.splice(othersIndex, 1));
-    }
-    return [...fixed, ...remaining];
-  };
-  const categories = useMemo(
-    () => orderedCategories(colorBy, rows),
-    [colorBy, rows],
-  );
   const visibleRows = useMemo(
     () => rows.filter((row) => !hiddenCats.includes(String(row[colorBy] ?? 'Missing'))),
     [rows, hiddenCats, colorBy],
+  );
+  const visibleAllRows1 = useMemo(
+    () => rows.filter((row) => !hiddenCatsAll1.includes(String(row[colorByAll1] ?? 'Missing'))),
+    [rows, hiddenCatsAll1, colorByAll1],
+  );
+  const visibleAllRows2 = useMemo(
+    () => rows.filter((row) => !hiddenCatsAll2.includes(String(row[colorByAll2] ?? 'Missing'))),
+    [rows, hiddenCatsAll2, colorByAll2],
   );
   const splitRows = (hotel: string) => visibleRows.filter((row) => row.hotel === hotel);
 
@@ -361,6 +465,16 @@ function App() {
           <div className="eyebrow">ANÁLISIS VISUAL / HOTELERÍA</div>
           <h1>RESERVAS DE HOTEL <span>·</span> EXPLORADOR t-SNE</h1>
         </div>
+        <button
+          type="button"
+          className="help-button"
+          aria-label="Ayuda sobre los datos y la visualización"
+          aria-haspopup="dialog"
+          aria-expanded={helpOpen}
+          onClick={() => setHelpOpen(true)}
+        >
+          ?
+        </button>
       </header>
       <div className="workspace">
         <aside className="sidebar">
@@ -381,60 +495,68 @@ function App() {
               </button>
             </div>
           </section>
-          <section>
-            <div className="section-label">COLOREAR PUNTOS POR</div>
-            <select
-              value={colorBy}
-              onChange={(event) => {
-                setColorBy(event.target.value);
+          {mode === 'split' ? (
+            <ColorVariableControls
+              title="COLOREAR PUNTOS POR"
+              field={colorBy}
+              rows={rows}
+              palette={palette}
+              hiddenCats={hiddenCats}
+              searchCategory={searchCategory}
+              onFieldChange={(field) => {
+                setColorBy(field);
                 setHiddenCats([]);
+                setSearchCategory('');
               }}
-            >
-              {COLOR_VARIABLES.map(({key, label}) => (
-                <option key={key} value={key}>{label}</option>
-              ))}
-            </select>
-            {colorNote && <p className="color-note">{colorNote}</p>}
-            {!isNumeric && (
-              <>
-                <div className="legend-tools">
-                  <span>{categories.length} categorías</span>
-                  <button onClick={() => setHiddenCats([])}>Mostrar todas</button>
-                </div>
-                <input
-                  placeholder="Buscar categoría…"
-                  value={searchCategory}
-                  onChange={(event) => setSearchCategory(event.target.value)}
-                />
-                <div className="category-list">
-                  {categories
-                    .filter((category) => category.toLowerCase().includes(searchCategory.toLowerCase()))
-                    .map((category, index) => {
-                      const colors = PALETTES[palette] ?? PALETTES.Viridis;
-                      return (
-                        <label key={category}>
-                          <input
-                            type="checkbox"
-                            checked={!hiddenCats.includes(category)}
-                            onChange={() => setHiddenCats((previous) =>
-                              previous.includes(category)
-                                ? previous.filter((item) => item !== category)
-                                : [...previous, category])}
-                          />
-                          <span
-                            className="swatch"
-                            style={{
-                              background: colors[index % colors.length],
-                            }}
-                          />
-                          <span title={category}>{category}</span>
-                        </label>
-                      );
-                    })}
-                </div>
-              </>
-            )}
-          </section>
+              onToggleCategory={(category) => setHiddenCats((previous) =>
+                previous.includes(category)
+                  ? previous.filter((item) => item !== category)
+                  : [...previous, category])}
+              onShowAll={() => setHiddenCats([])}
+              onSearchChange={setSearchCategory}
+            />
+          ) : (
+            <>
+              <ColorVariableControls
+                title="MAPA 1 · COLOREAR POR"
+                field={colorByAll1}
+                rows={rows}
+                palette={palette}
+                hiddenCats={hiddenCatsAll1}
+                searchCategory={searchCategoryAll1}
+                onFieldChange={(field) => {
+                  setColorByAll1(field);
+                  setHiddenCatsAll1([]);
+                  setSearchCategoryAll1('');
+                }}
+                onToggleCategory={(category) => setHiddenCatsAll1((previous) =>
+                  previous.includes(category)
+                    ? previous.filter((item) => item !== category)
+                    : [...previous, category])}
+                onShowAll={() => setHiddenCatsAll1([])}
+                onSearchChange={setSearchCategoryAll1}
+              />
+              <ColorVariableControls
+                title="MAPA 2 · COLOREAR POR"
+                field={colorByAll2}
+                rows={rows}
+                palette={palette}
+                hiddenCats={hiddenCatsAll2}
+                searchCategory={searchCategoryAll2}
+                onFieldChange={(field) => {
+                  setColorByAll2(field);
+                  setHiddenCatsAll2([]);
+                  setSearchCategoryAll2('');
+                }}
+                onToggleCategory={(category) => setHiddenCatsAll2((previous) =>
+                  previous.includes(category)
+                    ? previous.filter((item) => item !== category)
+                    : [...previous, category])}
+                onShowAll={() => setHiddenCatsAll2([])}
+                onSearchChange={setSearchCategoryAll2}
+              />
+            </>
+          )}
           <section>
             <div className="section-label">APARIENCIA</div>
             <label className="range-label">
@@ -494,7 +616,7 @@ function App() {
                 <div className="plot-card">
                   <HotelHeading kind="city" title="CITY HOTEL"/>
                   <Plot
-                    key={mode}
+                    key="split-city"
                     data={makeTraces(splitRows('City Hotel'), colorBy, isNumeric, rows) as any}
                     layout={layout() as any}
                     config={{responsive: true, displaylogo: false, scrollZoom: true}}
@@ -506,7 +628,7 @@ function App() {
                 <div className="plot-card">
                   <HotelHeading kind="resort" title="RESORT HOTEL"/>
                   <Plot
-                    key={mode}
+                    key="split-resort"
                     data={makeTraces(splitRows('Resort Hotel'), colorBy, isNumeric, rows) as any}
                     layout={layout() as any}
                     config={{responsive: true, displaylogo: false, scrollZoom: true}}
@@ -517,22 +639,40 @@ function App() {
                 </div>
               </>
             ) : (
-              <div className="plot-card">
-                <Plot
-                  key={mode}
-                  data={makeTraces(visibleRows, colorBy, isNumeric, rows) as any}
-                  layout={layout('TODOS LOS HOTELES') as any}
-                  config={{
-                    responsive: true,
-                    displaylogo: false,
-                    scrollZoom: true,
-                    modeBarButtonsToRemove: ['toImage', 'sendDataToCloud'],
-                  } as any}
-                  style={{width: '100%', height: '100%'}}
-                  useResizeHandler
-                  onClick={onClick}
-                />
-              </div>
+              <>
+                <div className="plot-card">
+                  <Plot
+                    key="all-data-map-1"
+                    data={makeTraces(
+                      visibleAllRows1,
+                      colorByAll1,
+                      NUMERIC_VARIABLES.has(colorByAll1),
+                      rows,
+                    ) as any}
+                    layout={layout('ALL DATA') as any}
+                    config={{responsive: true, displaylogo: false, scrollZoom: true}}
+                    style={{width: '100%', height: '100%'}}
+                    useResizeHandler
+                    onClick={onClick}
+                  />
+                </div>
+                <div className="plot-card">
+                  <Plot
+                    key="all-data-map-2"
+                    data={makeTraces(
+                      visibleAllRows2,
+                      colorByAll2,
+                      NUMERIC_VARIABLES.has(colorByAll2),
+                      rows,
+                    ) as any}
+                    layout={layout('ALL DATA') as any}
+                    config={{responsive: true, displaylogo: false, scrollZoom: true}}
+                    style={{width: '100%', height: '100%'}}
+                    useResizeHandler
+                    onClick={onClick}
+                  />
+                </div>
+              </>
             )}
           </div>
         </main>
@@ -560,6 +700,81 @@ function App() {
           </aside>
         )}
       </div>
+      {helpOpen && (
+        <div
+          className="help-backdrop"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setHelpOpen(false);
+          }}
+        >
+          <section
+            className="help-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="help-title"
+          >
+            <div className="help-dialog-head">
+              <div>
+                <div className="eyebrow">GUÍA DE LECTURA</div>
+                <h2 id="help-title">Sobre estos datos y el mapa</h2>
+              </div>
+              <button
+                type="button"
+                className="help-close"
+                aria-label="Cerrar ayuda"
+                onClick={() => setHelpOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="help-content">
+              <section>
+                <h3>Datos</h3>
+                <p>
+                  La visualización parte del conjunto <i>Hotel Booking Demand</i>,
+                  publicado por Antonio, Almeida y Nunes (2019): 119.390 reservas
+                  y 32 variables. El archivo incluido conserva 73.386 reservas
+                  después del filtrado.
+                </p>
+              </section>
+              <section>
+                <h3>Tratamiento y cálculo</h3>
+                <p>
+                  Se excluyen reservas canceladas, reservas sin huéspedes o noches,
+                  valores de ADR fuera del intervalo (0, 1.000) y reservas con
+                  cinco o más adultos, niños o bebés. Los valores ausentes de
+                  niños se consideran cero. Para el mapa se estandarizan huéspedes,
+                  noches y antelación; las variables de habitación, segmento,
+                  depósito y comida se codifican y reducen con PCA a 27 componentes.
+                  Después se calcula t-SNE en dos dimensiones (perplexity 40,
+                  semilla 42). Las coordenadas se calculan conjuntamente para
+                  ambos tipos de hotel.
+                </p>
+              </section>
+              <section>
+                <h3>Qué puedes explorar</h3>
+                <p>
+                  Colorea los puntos con distintas variables para observar cómo
+                  se distribuyen los perfiles de reserva y comparar patrones entre
+                  zonas del mapa o entre tipos de hotel. La proximidad refleja
+                  principalmente vecindades locales según las variables usadas
+                  para calcular t-SNE; las distancias lejanas no son una medida
+                  global exacta. La visualización ayuda a explorar patrones, pero
+                  no demuestra causalidad.
+                </p>
+              </section>
+            </div>
+            <a
+              className="help-source"
+              href="https://doi.org/10.1016/j.dib.2018.11.126"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Fuente: Hotel Booking Demand (2019)
+            </a>
+          </section>
+        </div>
+      )}
       <footer className="source-footer">
         <span>
           Datos:{' '}
